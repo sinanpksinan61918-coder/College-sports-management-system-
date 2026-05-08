@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match Details</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            color: #333;
+        }
+        .match-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .match-summary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 30px 0;
+        }
+        .team {
+            text-align: center;
+            width: 40%;
+        }
+        .team-name {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .score {
+            text-align: center;
+            font-size: 2em;
+            font-weight: bold;
+            width: 20%;
+        }
+        .match-info {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .scorers {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        .team-scorers {
+            width: 48%;
+        }
+        .scorers-list {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .back-link {
+            display: inline-block;
+            background: #3498db;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 3px;
+            text-decoration: none;
+            margin-top: 20px;
+        }
+        .back-link:hover {
+            background: #2980b9;
+        }
+        .no-match {
+            text-align: center;
+            color: #e74c3c;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% if match %}
+            <div class="match-header">
+                <h1>Match Details</h1>
+                <p><strong>League:</strong> {{ match.league }}</p>
+                <p>{{ match.match_info }}</p>
+            </div>
+            
+            <div class="match-summary">
+                <div class="team">
+                    <div class="team-name">{{ match.team1_name }}</div>
+                </div>
+                <div class="score">{{ match.team1_score }} - {{ match.team2_score }}</div>
+                <div class="team">
+                    <div class="team-name">{{ match.team2_name }}</div>
+                </div>
+            </div>
+            
+            <div class="scorers">
+                <div class="team-scorers">
+                    <h3>{{ match.team1_name }} Goal Scorers</h3>
+                    <div class="scorers-list">
+                        {% if goal_scorers_1 %}
+                            <ul>
+                                {% for scorer in goal_scorers_1 %}
+                                    <li>{{ scorer }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p>No goals recorded</p>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="team-scorers">
+                    <h3>{{ match.team2_name }} Goal Scorers</h3>
+                    <div class="scorers-list">
+                        {% if goal_scorers_2 %}
+                            <ul>
+                                {% for scorer in goal_scorers_2 %}
+                                    <li>{{ scorer }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% else %}
+                            <p>No goals recorded</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="match-info">
+                <p><strong>Match Date:</strong> {{ match.match_date|date:"F j, Y, g:i a" }}</p>
+            </div>
+            
+            <a href="{% url 'match_list' %}" class="back-link">Back to Match List</a>
+        {% else %}
+            <div class="no-match">
+                <h2>Match Not Found</h2>
+                <p>The requested match could not be found.</p>
+                <a href="{% url 'match_list' %}" class="back-link">Return to Match List</a>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

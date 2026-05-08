@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Innings Details</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+            text-align: center;
+        }
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            color: #333;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background: #007BFF;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>🏏 Innings Summary</h2>
+        <table>
+            <tr>
+                <th>Match ID</th>
+                <th>Batting Team</th>
+                <th>Bowling Team</th>
+                <th>Runs</th>
+                <th>Wickets</th>
+                <th>Overs</th>
+            </tr>
+            {% for innings in innings_list %}
+            <tr>
+                <td>{{ innings.match.id }}</td>
+                <td>{{ innings.batting_team.name }}</td>
+                <td>{{ innings.bowling_team.name }}</td>
+                <td>{{ innings.total_runs }}</td>
+                <td>{{ innings.total_wickets }}</td>
+                <td>{{ innings.overs }}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+</body>
+</html>

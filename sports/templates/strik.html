@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cricket Match Setup</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-top: 10px;
+        }
+        select, button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+        button {
+            background-color: #28a745;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: 0.3s;
+        }
+        button:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h2>Cricket Match Setup</h2>
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+        <label for="team_a">Select Team A:(Batting team)</label>
+        <select id="team_a">
+            <option value="">-- Select Team A --</option>
+        </select>
+
+        <label for="team_b">Select Team B(Bowling Team):</label>
+        <select id="team_b">
+            <option value="">-- Select Team B --</option>
+        </select>
+
+        <label for="striker_batsman">Striker:</label>
+        <select id="striker_batsman">
+            <option value="">-- Select Striker --</option>
+        </select>
+
+        <label for="nonStriker_batsman">Non-Striker:</label>
+        <select id="nonStriker_batsman">
+            <option value="">-- Select Non-Striker --</option>
+        </select>
+
+        <label for="bowler">Bowler:</label>
+        <select id="bowler">
+            <option value="">-- Select Bowler --</option>
+        </select>
+
+        <button id="start_match_btn">Start Match</button>
+    </div>
+
+    <script>
+        function fetchTeams() {
+            fetch('/get-teams/')
+                .then(response => response.json())
+                .then(data => {
+                    populateTeamDropdown("team_a", data.teams);
+                    populateTeamDropdown("team_b", data.teams);
+                })
+                .catch(error => console.error("Error fetching teams:", error));
+        }
+
+        function populateTeamDropdown(dropdownId, teams) {
+            let select = document.getElementById(dropdownId);
+            select.innerHTML = "<option value=''>-- Select --</option>";
+            teams.forEach(team => select.appendChild(new Option(team.name, team.id)));
+        }
+
+        function fetchPlayers(teamAId, teamBId) {
+            fetch(`/get-cricket-players/?team_a=${teamAId}&team_b=${teamBId}`)
+                .then(response => response.json())
+                .then(data => {
+                    populatePlayersByRole("striker_batsman", data.teamA.Batsman);
+                    populatePlayersByRole("nonStriker_batsman", data.teamA.Batsman);
+                    populatePlayersByRole("bowler", data.teamB.Bowler);
+                })
+                .catch(error => console.error("Error fetching players:", error));
+        }
+
+        function populatePlayersByRole(dropdownId, players) {
+            let select = document.getElementById(dropdownId);
+            select.innerHTML = "<option value=''>-- Select --</option>";
+            players.forEach(player => select.appendChild(new Option(player.name, player.id)));
+        }
+        function startMatch() {
+    let teamAId = document.getElementById("team_a").value;
+    let teamBId = document.getElementById("team_b").value;
+    let striker = document.getElementById("striker_batsman").value;
+    let nonStriker = document.getElementById("nonStriker_batsman").value;
+    let bowler = document.getElementById("bowler").value;
+    let csrfToken = getCSRFToken();
+
+    if (!teamAId || !teamBId || !striker || !nonStriker || !bowler) {
+        alert("All fields are required!");
+        return;
+    }
+
+    if (striker === nonStriker) {
+        alert("Striker and Non-Striker cannot be the same!");
+        return;
+    }
+
+    // ✅ Check if these teams have already played
+    fetch(`/check-match-status/?team_a=${teamAId}&team_b=${teamBId}`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.match_completed) {
+            alert("❌ Match already completed! No more innings allowed.");
+            return;
+        }
+
+        // ✅ If match is valid, proceed to start
+        let formData = new URLSearchParams({
+            team_a: teamAId,
+            team_b: teamBId,
+            striker: striker,
+            non_striker: nonStriker,
+            bowler: bowler
+        });
+
+        console.log("✅ Sending data:", formData.toString());
+
+        fetch("/match-setup/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-CSRFToken": csrfToken
+            },
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log("✅ Response received:", data);
+            if (data.success) {
+                console.log("✅ Redirecting to scoring page...");
+                window.location.href = `/scoring/${data.match_id}/`; // ✅ Correct URL format
+            } else {
+                alert("❌ Error: " + data.message);
+            }
+        })
+        .catch(error => {
+            console.error("❌ Fetch error:", error);
+            alert("Network error. Check console for details.");
+        });
+
+    })
+    .catch(error => {
+        console.error("❌ Match check error:", error);
+        alert("Error checking match status.");
+    });
+}
+
+// ✅ Get CSRF Token
+function getCSRFToken() {
+    let token = document.querySelector("[name=csrfmiddlewaretoken]");
+    return token ? token.value : "";
+}
+
+// ✅ Attach Event Listener to Button
+document.getElementById("start_match_btn").addEventListener("click", startMatch);
+
+        function getCSRFToken() {
+            let token = document.querySelector("[name=csrfmiddlewaretoken]");
+            return token ? token.value : "";
+        }
+
+        fetchTeams();
+        document.getElementById("team_a").addEventListener("change", function() {
+            if (this.value && document.getElementById("team_b").value) {
+                fetchPlayers(this.value, document.getElementById("team_b").value);
+            }
+        });
+        document.getElementById("team_b").addEventListener("change", function() {
+            if (this.value && document.getElementById("team_a").value) {
+                fetchPlayers(document.getElementById("team_a").value, this.value);
+            }
+        });
+        document.getElementById("start_match_btn").addEventListener("click", startMatch);
+    </script>
+</body>
+</html>

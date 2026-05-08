@@ -1,0 +1,279 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Race Results Entry</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #333;
+            color: white;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .section {
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .section h2 {
+            font-size: 1.5em;
+            color: orange;
+            margin-bottom: 10px;
+        }
+
+        select, button, input {
+            background-color: #222;
+            color: white;
+            border: 1px solid white;
+            border-radius: 5px;
+            padding: 8px;
+            font-size: 0.9em;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        button {
+            background-color: orange;
+            transition: background-color 0.3s;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #e67e22;
+        }
+
+        button:disabled {
+            background-color: #555;
+            cursor: not-allowed;
+        }
+
+        .participant-list {
+            text-align: left;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .notification {
+            font-size: 1.1em;
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+            color: #ffcc00;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- Select Competition & Participants -->
+        <div class="section" id="selectionSection">
+            <h2>Select Competition</h2>
+            <select id="competitionDropdown">
+                <option value="" disabled selected>Select Competition</option>
+                <option value="running">Running</option>
+                <option value="jumping">Jumping</option>
+                <option value="throwing">Throwing</option>
+            </select>
+            <select id="categoryDropdown" disabled>
+                <option value="" disabled selected>Select Category</option>
+            </select>
+        </div>
+
+        <!-- List of Participants -->
+        <div class="section" id="participantSection">
+            <h2>Registered Participants</h2>
+            <ul id="studentList" class="participant-list">
+                <p>Select a category to view participants...</p>
+            </ul>
+            <button id="startRaceButton" disabled>Start Race</button>
+        </div>
+
+        <!-- Enter Race Results -->
+        <div class="section hidden" id="resultSection" style="max-width: 400px;">
+            <h2>Enter Race Results</h2>
+            <div id="raceResultsContainer"></div>
+            <button id="submitResultsButton" disabled>Submit Results</button>
+        </div>
+
+        <div id="notification" class="notification"></div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const competitionDropdown = document.getElementById('competitionDropdown');
+            const categoryDropdown = document.getElementById('categoryDropdown');
+            const studentList = document.getElementById('studentList');
+            const startRaceButton = document.getElementById('startRaceButton');
+            const raceResultsContainer = document.getElementById('raceResultsContainer');
+            const submitResultsButton = document.getElementById('submitResultsButton');
+            const notification = document.getElementById('notification');
+
+            const selectionSection = document.getElementById('selectionSection');
+            const participantSection = document.getElementById('participantSection');
+            const resultSection = document.getElementById('resultSection');
+
+            const categories = {
+                running: ['100m', '200m', '400m'],
+                jumping: ['highjump', 'longjump'],
+                throwing: ['shotput', 'discus', 'javelin']
+            };
+
+            function fetchParticipants(eventCategory) {
+                fetch(`/fetch-participants/?category=${eventCategory}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        studentList.innerHTML = '';
+                        if (data.length === 0) {
+                            studentList.innerHTML = '<p>No participants registered for this category.</p>';
+                            startRaceButton.disabled = true;
+                        } else {
+                            data.forEach(participant => {
+                                const li = document.createElement('li');
+                                li.innerHTML = `
+                                    <input type="checkbox" name="student" value="${participant.id}" class="student-checkbox">
+                                    <label>${participant.participant_name}</label>
+                                `;
+                                studentList.appendChild(li);
+                            });
+
+                            startRaceButton.disabled = false;
+                        }
+                    })
+                    .catch(error => {
+                        console.error("Error fetching participants:", error);
+                        notification.textContent = "Failed to load participants.";
+                    });
+            }
+
+            competitionDropdown.addEventListener('change', () => {
+                const selectedCompetition = competitionDropdown.value;
+                categoryDropdown.innerHTML = '<option value="" disabled selected>Select Category</option>';
+                categoryDropdown.disabled = false;
+
+                categories[selectedCompetition].forEach(category => {
+                    const option = document.createElement('option');
+                    option.value = category;
+                    option.textContent = category;
+                    categoryDropdown.appendChild(option);
+                });
+            });
+
+            categoryDropdown.addEventListener('change', () => {
+                fetchParticipants(categoryDropdown.value);
+            });
+
+            startRaceButton.addEventListener('click', () => {
+                const selectedCompetition = competitionDropdown.value;
+                const selectedStudents = Array.from(document.querySelectorAll('.student-checkbox:checked'))
+                    .map(input => ({ id: input.value, name: input.nextElementSibling.textContent }));
+
+                raceResultsContainer.innerHTML = '';
+
+                selectedStudents.forEach(student => {
+                    const resultEntry = document.createElement('div');
+                    resultEntry.innerHTML = `<p>${student.name}</p>
+                        <label>Chest No.: </label>
+                        <input type="text" name="chest_no_${student.id}" required>`;
+
+                    if (selectedCompetition === 'running') {
+                        resultEntry.innerHTML += `<label>Position: </label>
+                            <input type="number" name="position_${student.id}" min="1" required>`;
+                    } else if (selectedCompetition === 'jumping') {
+                        resultEntry.innerHTML += `<label>Best Attempt (m): </label>
+                            <input type="text" name="best_attempt_${student.id}" required>`;
+                    } else if (selectedCompetition === 'throwing') {
+                        resultEntry.innerHTML += `<label>Best Throw (m): </label>
+                            <input type="text" name="best_throw_${student.id}" required>`;
+                    }
+
+                    resultEntry.innerHTML += `<hr>`;
+                    raceResultsContainer.appendChild(resultEntry);
+                });
+
+                selectionSection.classList.add('hidden');
+                participantSection.classList.add('hidden');
+                resultSection.classList.remove('hidden');
+                submitResultsButton.disabled = false;
+            });
+
+            submitResultsButton.addEventListener('click', () => {
+    const results = { event_category: categoryDropdown.value, participants: [] };
+
+    document.querySelectorAll('#raceResultsContainer div').forEach(div => {
+        const chestNoInput = div.querySelector('input[type="text"]');
+        const chestNo = chestNoInput.value;
+        const participantId = chestNoInput.name.split('_')[2]; // Extract ID
+        const participantName = div.querySelector('p').textContent; // Extract Name
+        const position = div.querySelector('input[type="number"]')?.value || null;
+        const bestAttempt = div.querySelector('input[name^="best_attempt"]')?.value || null;
+        const bestThrow = div.querySelector('input[name^="best_throw"]')?.value || null;
+
+        const participantData = {
+            participant_name: participantName, // Corrected
+            chest_no: chestNo
+        };
+
+        if (position !== null) {
+            participantData.position = position;
+        }
+        if (bestAttempt !== null) {
+            participantData.best_attempt = bestAttempt;
+        }
+        if (bestThrow !== null) {
+            participantData.best_throw = bestThrow;
+        }
+
+        results.participants.push(participantData);
+    });
+
+    fetch('/submit-race-results/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCSRFToken() },
+        body: JSON.stringify(results)
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log("Response:", data);
+        if (data.status === "success") {
+            notification.textContent = "Results submitted successfully!";
+            setTimeout(() => {
+            window.location.href = "/index/";  // Redirect to index page after success
+        }, 1500); 
+        } else {
+            notification.textContent = "Error submitting results.";
+        }
+    })
+    .catch(error => {
+        console.error("Error:", error);
+        notification.textContent = "Submission failed!";
+    });
+});
+
+            function getCSRFToken() {
+                return document.cookie.split('; ').find(row => row.startsWith('csrftoken='))?.split('=')[1];
+            }
+        });
+    </script>
+
+</body>
+</html>

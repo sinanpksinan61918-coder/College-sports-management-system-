@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Commentary</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f4f4f4;
+        }
+        h1 {
+            color: #333;
+        }
+        #commentaryBox {
+            width: 60%;
+            margin: auto;
+            height: 300px;
+            overflow-y: scroll;
+            border: 1px solid #ddd;
+            background: white;
+            padding: 10px;
+        }
+        ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        li {
+            background: #ddd;
+            margin: 5px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        input, button, select {
+            margin-top: 10px;
+            padding: 10px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Live Commentary</h1>
+    
+    <select id="sportSelect">
+        <option value="cricket">Cricket</option>
+        <option value="football">Football</option>
+    </select>
+
+    <div id="commentaryBox">
+        <ul id="commentaryList"></ul>
+    </div>
+
+    <input type="text" id="commentaryInput" placeholder="Enter commentary...">
+    <button onclick="addCommentary()">Add Commentary</button>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            let sport = "cricket";  // Default selection
+            let cricketComments = [];
+            let footballComments = [];
+
+            document.getElementById("sportSelect").addEventListener("change", function() {
+                sport = this.value;
+                updateCommentary();
+            });
+
+            window.addCommentary = function() {
+                let inputBox = document.getElementById("commentaryInput");
+                let commentaryText = inputBox.value.trim();
+                if (commentaryText === "") return;
+
+                if (sport === "cricket") {
+                    cricketComments.push(commentaryText);
+                } else {
+                    footballComments.push(commentaryText);
+                }
+
+                inputBox.value = "";
+                updateCommentary();
+            };
+
+            function updateCommentary() {
+                let commentaryList = document.getElementById("commentaryList");
+                commentaryList.innerHTML = "";
+
+                let comments = sport === "cricket" ? cricketComments : footballComments;
+                
+                comments.forEach(comment => {
+                    let li = document.createElement("li");
+                    li.textContent = comment;
+                    commentaryList.appendChild(li);
+                });
+            }
+        });
+    </script>
+
+</body>
+</html>

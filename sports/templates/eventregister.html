@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Selection</title>
+    <style>
+        /* General Styles */
+        body {
+            font-family: Arial, sans-serif;
+            background: #121212; /* Dark Background */
+            color: #fff;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: #1e1e1e; /* Dark Gray */
+            max-width: 600px;
+            width: 90%;
+            margin: auto;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0px 4px 12px rgba(255, 140, 0, 0.5);
+            border-top: 4px solid orange;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 26px;
+            color: #fff;
+            margin-bottom: 10px;
+        }
+
+        h1 span {
+            color: orange;
+        }
+
+        p {
+            text-align: center;
+            color: #bbb;
+            margin-bottom: 20px;
+        }
+
+        /* Form Styles */
+        label {
+            font-weight: bold;
+            display: block;
+            margin-top: 15px;
+            color: #ddd;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #555;
+            border-radius: 5px;
+            font-size: 16px;
+            background: #222;
+            color: #fff;
+        }
+
+        input:focus, select:focus {
+            border-color: orange;
+            outline: none;
+            box-shadow: 0px 0px 6px orange;
+        }
+
+        button {
+            background: orange;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 15px;
+            transition: 0.3s;
+        }
+
+        button:hover {
+            background: #e69500;
+            transform: scale(1.05);
+        }
+
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        /* Selected Events */
+        .selected-events {
+            margin-top: 20px;
+        }
+
+        .selected-events ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .selected-events li {
+            background: #333;
+            padding: 10px;
+            margin: 5px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 5px;
+            color: #fff;
+            transition: 0.3s;
+        }
+
+        .selected-events li:hover {
+            background: #444;
+        }
+
+        .remove-btn {
+            color: red;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .remove-btn:hover {
+            color: darkred;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Event <span>Selection</span></h1>
+        <p>Choose your preferred athletic events and submit your participation.</p>
+
+        <form id="eventForm" method="POST" action="/competition/">
+            {% csrf_token %}
+        
+
+            <!-- Registration Number Input -->
+            <label for="reg_no">Registration Number:</label>
+            <input type="text" name="reg_no" id="reg_no" placeholder="Enter your Registration Number" required pattern="\d+">
+            <button type="button" onclick="fetchParticipantName()">Generate Name</button>
+
+            <!-- Participant Name (Auto-Fetched) -->
+            <label for="participant_name">Participant Name:</label>
+            <input type="text" name="participant_name" id="participant_name" placeholder="Auto-filled after fetching" required readonly>
+
+            <!-- Event Selection -->
+            <label for="event">Select an Event:</label>
+            <select id="event" name="event">
+                <option value="">-- Select Event --</option>
+                <optgroup label="Running">
+                    <option value="100m">100 m</option>
+                    <option value="500m">500 m</option>
+                    <option value="1000m">1000 m</option>
+                    <option value="3000m">3000 m</option>
+                </optgroup>
+                <optgroup label="Throw">
+                    <option value="shotput">Shot Put</option>
+                    <option value="javelin">Javelin</option>
+                    <option value="discus">Discus</option>
+                </optgroup>
+                <optgroup label="Jump">
+                    <option value="longjump">Long Jump</option>
+                    <option value="highjump">High Jump</option>
+                </optgroup>
+            </select>
+
+            <button type="button" id="addEventBtn" onclick="addEvent()" disabled>Add Event</button>
+
+            <!-- Selected Events List -->
+            <div class="selected-events">
+                <h4>Selected Events:</h4>
+                <ul id="eventList"></ul>
+            </div>
+
+            <input type="hidden" name="selected_events" id="selected_events">
+            <button type="submit">Submit</button>
+        </form>
+    </div>
+
+    <script>
+let selectedEvents = [];
+
+// Fetch participant name when clicking "Generate Name" button
+function fetchParticipantName() {
+    const regNo = document.getElementById("reg_no").value.trim();
+
+    if (!regNo) {
+        alert("Please enter a registration number.");
+        return;
+    }
+
+    fetch(`/get-participant-name/?reg_no=${regNo}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById("participant_name").value = data.name;
+                document.getElementById("participant_name").readOnly = true;
+                document.getElementById("addEventBtn").disabled = false;
+            } else {
+                document.getElementById("participant_name").value = "";
+                document.getElementById("participant_name").readOnly = false;
+                alert("Registration number not found.");
+                document.getElementById("addEventBtn").disabled = true;
+            }
+        })
+        .catch(error => {
+            console.error("Error fetching name:", error);
+            document.getElementById("addEventBtn").disabled = true;
+        });
+}
+
+function addEvent() {
+    const eventDropdown = document.getElementById("event");
+    const selectedEvent = eventDropdown.value;
+
+    if (!selectedEvent) {
+        alert("Please select an event.");
+        return;
+    }
+
+    if (selectedEvents.length >= 3) {
+        alert("You can select only up to 3 events.");
+        return;
+    }
+
+    if (selectedEvents.includes(selectedEvent)) {
+        alert("Event already selected.");
+        return;
+    }
+
+    selectedEvents.push(selectedEvent);
+    updateEventList();
+}
+
+function updateEventList() {
+    const eventList = document.getElementById("eventList");
+    eventList.innerHTML = "";
+
+    selectedEvents.forEach(event => {
+        const listItem = document.createElement("li");
+        listItem.textContent = event;
+
+        const removeBtn = document.createElement("span");
+        removeBtn.textContent = " ×";
+        removeBtn.classList.add("remove-btn");
+        removeBtn.onclick = function () {
+            selectedEvents = selectedEvents.filter(e => e !== event);
+            updateEventList();
+        };
+
+        listItem.appendChild(removeBtn);
+        eventList.appendChild(listItem);
+    });
+
+    document.getElementById("selected_events").value = selectedEvents.join(",");
+}
+document.getElementById("eventForm").addEventListener("submit", function (e) {
+    e.preventDefault(); // Prevent default form submission
+
+    if (selectedEvents.length === 0) {
+        alert("Please select at least one event before submitting.");
+        return;
+    }
+
+    // Collect form data
+    const formData = new FormData(this);
+
+    // Redirect manually
+    window.location.href = "/competition/";
+});
+
+    </script>
+</body>
+</html>

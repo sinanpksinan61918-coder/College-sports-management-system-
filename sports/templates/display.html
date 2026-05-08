@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Match Stats</title>
+</head>
+<body>
+
+    <h2>Match Statistics</h2>
+
+    {% if match %}
+        <p><strong>League:</strong> {{ match.league }}</p>
+        <p><strong>Match Info:</strong> {{ match.match_info }}</p>
+
+        <h3>Teams & Scores</h3>
+        <p>Team 1: {{ match.team1_name }} | Score: {{ match.team1_score }}</p>
+        <p>Team 2: {{ match.team2_name }} | Score: {{ match.team2_score }}</p>
+
+        <h3>Goal Scorers</h3>
+        <p>Team 1 Scorers:</p>
+        <ul>
+            {% for scorer in goal_scorers_1 %}
+                <li>{{ scorer }}</li>
+            {% endfor %}
+        </ul>
+
+        <p>Team 2 Scorers:</p>
+        <ul>
+            {% for scorer in goal_scorers_2 %}
+                <li>{{ scorer }}</li>
+            {% endfor %}
+        </ul>
+
+        <p><strong>Match Date:</strong> {{ match.match_date }}</p>
+
+    {% else %}
+        <p>No match data available.</p>
+    {% endif %}
+
+</body>
+</html>

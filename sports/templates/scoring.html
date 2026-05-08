@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Cricket Scoring</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; background: #181818; color: white; }
+        .container { width: 90%; margin: auto; padding: 20px; }
+        .scoreboard, .player-stats, .bowler-stats { 
+            background: #2a2a2a; padding: 15px; border-radius: 10px; margin-bottom: 10px; 
+        }
+        button { padding: 10px; margin: 5px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; }
+        .run-btn { background: green; color: white; }
+        .extra-btn { background: blue; color: white; }
+        .out-btn { background: red; color: white; }
+        .undo-btn { background: yellow; color: black; }
+        .hidden { display: none; }
+
+        /* Improved Batsman Selection UI */
+        .batsman-selection {
+            display: none;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            width: 60%;
+            margin: auto;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .batsman-option {
+            padding: 10px;
+            margin: 5px;
+            background: #444;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease-in-out;
+            display: inline-block;
+            width: 120px;
+        }
+
+        .batsman-option:hover {
+            background: orange;
+            color: black;
+            transform: scale(1.1);
+        }
+
+        /* Bowler Selection UI */
+        #bowler-selection {
+            display: none;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            width: 60%;
+            margin: 20px auto;
+            text-align: center;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        #bowler-selection select {
+            padding: 10px;
+            margin: 10px;
+            border-radius: 5px;
+            background: #444;
+            color: white;
+            border: none;
+            font-size: 16px;
+        }
+
+        #bowler-selection button {
+            padding: 10px 20px;
+            background: #ff9800;
+            color: black;
+            font-weight: bold;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+    
+
+</head>
+    <body data-match-id="{{ match.id }}">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <div class="container">
+            <h1 style="color: orange;">Live Cricket Scoring</h1>
+            ...
+        <div class="scoreboard">
+            <p><strong>Score:</strong> <span id="totalRuns">0</span> / <span id="wickets">0</span> | <strong>Overs:</strong> <span id="overs">0</span>.<span id="balls">0</span></p>
+        </div>
+
+        <div class="player-stats">
+            <p><strong>Striker:</strong> <span id="striker"></span> (Runs: <span id="strikerRuns">0</span> off <span id="strikerBalls">0</span>)</p>
+            <p><strong>Non-Striker:</strong> <span id="nonStriker"></span> (Runs: <span id="nonStrikerRuns">0</span> off <span id="nonStrikerBalls">0</span>)</p>
+        </div>
+
+        <div class="bowler-stats">
+            <p><strong>Bowler:</strong> <span id="bowler"></span> | Balls: <span id="bowlerBalls">0</span> | Runs: <span id="bowlerRuns">0</span> | Wickets: <span id="bowlerWickets">0</span></p>
+        </div>
+
+        <div>
+            <button class="run-btn" onclick="scoreRun(0)">0</button>
+            <button class="run-btn" onclick="scoreRun(1)">1</button>
+            <button class="run-btn" onclick="scoreRun(2)">2</button>
+            <button class="run-btn" onclick="scoreRun(3)">3</button>
+            <button class="run-btn" onclick="scoreRun(4)">4</button>
+            <button class="run-btn" onclick="scoreRun(6)">6</button>
+        </div>
+
+        <div>
+            <button class="extra-btn" onclick="scoreExtra('WD')">WD</button>
+            <button class="extra-btn" onclick="scoreExtra('NB')">NB</button>
+            <button class="extra-btn" onclick="scoreExtra('BYE')">BYE</button>
+        </div>
+
+        <div>
+            <button class="out-btn" onclick="fallOfWicket()">OUT</button>
+            <button class="undo-btn" onclick="undoLast()">UNDO</button>
+        </div>
+
+        <!-- Improved Batsman Selection -->
+        <div id="batsmanSelection" class="batsman-selection">
+            <h3>Select New Batsman</h3>
+            <div id="batsmanList">
+                {% for player in available_batsmen %}
+                    <div class="batsman-option" onclick="updateBatsman('{{ player.id }}', '{{ player.name }}')">
+                        {{ player.name }}
+                    </div>
+                {% empty %}
+                    <p>No available batsmen</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Bowler Selection -->
+        <div id="bowler-selection">
+            <h3>Select New Bowler</h3>
+            <select id="new_bowler">
+                <option value="">-- Select Bowler --</option>
+                {% for player in available_bowlers %}
+                    <option value="{{ player.id }}">{{ player.name }}</option>
+                {% endfor %}
+            </select>
+            <button onclick="updateBowler()">Confirm Bowler</button>
+        </div>
+    </div>
+
+    <script>
+
+   let totalRuns = 0;
+let wickets = 0;
+let balls = 0;
+let overs = 0;
+
+let striker = "{{ striker|default:'Not Assigned'|escapejs }}";
+let nonStriker = "{{ non_striker|default:'Not Assigned'|escapejs }}";
+let bowler = "{{ bowler|default:'Not Assigned'|escapejs }}";
+
+let strikerRuns = 0;
+let nonStrikerRuns = 0;
+let bowlerRuns = 0;
+let bowlerWickets = 0;
+let bowlerBalls = 0;
+let strikerBalls = 0;
+let nonStrikerBalls = 0;
+
+let actionHistory = [];
+
+window.onload = function () {
+    document.getElementById("striker").innerText = striker;
+    document.getElementById("nonStriker").innerText = nonStriker;
+    document.getElementById("bowler").innerText = bowler;
+    updateScoreboard();
+};
+function updateScoreboard() {
+    console.log("🔄 Updating scoreboard...");
+
+    document.getElementById("totalRuns").innerText = totalRuns;
+    document.getElementById("wickets").innerText = wickets;
+    document.getElementById("overs").innerText = overs;
+    document.getElementById("balls").innerText = balls;
+
+    document.getElementById("strikerRuns").innerText = strikerRuns;
+    document.getElementById("nonStrikerRuns").innerText = nonStrikerRuns;
+    document.getElementById("strikerBalls").innerText = strikerBalls;
+    document.getElementById("nonStrikerBalls").innerText = nonStrikerBalls;
+
+    document.getElementById("bowlerRuns").innerText = bowlerRuns;
+    document.getElementById("bowlerBalls").innerText = bowlerBalls;
+    document.getElementById("bowlerWickets").innerText = bowlerWickets;
+}
+
+
+function scoreRun(runs) {
+    saveState();
+    totalRuns += runs;
+    strikerRuns += runs;
+    strikerBalls++;
+    bowlerRuns += runs;
+    balls++;
+    bowlerBalls++;
+
+    if (balls === 6) {
+        overs++;
+        balls = 0;
+        rotateStrike();
+        showBowlerSelection();
+    }
+
+    if (runs % 2 === 1) {
+        rotateStrike();
+    }
+
+    // ✅ Corrected: Check for 5-over completion
+    checkOversCompletion();
+
+    updateScoreboard();
+}
+
+function scoreExtra(type) {
+    saveState();
+    if (type === "WD" || type === "NB") {
+        totalRuns++;
+        bowlerRuns++;
+    } else if (type === "BYE") {
+        totalRuns++;
+    }
+    updateScoreboard();
+}
+
+function rotateStrike() {
+    let tmpPlayer = striker;
+    let tmpRuns = strikerRuns;
+    let tmpBalls = strikerBalls;
+
+    striker = nonStriker;
+    strikerRuns = nonStrikerRuns;
+    strikerBalls = nonStrikerBalls;
+
+    nonStriker = tmpPlayer;
+    nonStrikerRuns = tmpRuns;
+    nonStrikerBalls = tmpBalls;
+
+    document.getElementById("striker").innerText = striker;
+    document.getElementById("nonStriker").innerText = nonStriker;
+    updateScoreboard();
+}
+
+function fallOfWicket() {
+    saveState();
+    if (wickets < 10) {
+        wickets++;
+        bowlerWickets++;
+        strikerBalls++;
+        balls++;
+        bowlerBalls++;
+
+        if (balls === 6) {
+            overs++;
+            balls = 0;
+            rotateStrike();
+            showBowlerSelection();
+        }
+
+        document.getElementById("batsmanSelection").style.display = "block";
+        updateScoreboard();
+    }
+}
+
+function resetStats() {
+    totalRuns = 0;
+    wickets = 0;
+    balls = 0;
+    overs = 0;
+    strikerRuns = 0;
+    nonStrikerRuns = 0;
+    bowlerRuns = 0;
+    bowlerWickets = 0;
+    bowlerBalls = 0;
+    strikerBalls = 0;
+    nonStrikerBalls = 0;
+    updateScoreboard();
+}
+
+function updateBatsman(playerId, playerName) {
+    striker = playerName;
+    strikerRuns = 0;
+    strikerBalls = 0;
+    document.getElementById("striker").innerText = striker;
+    document.getElementById("batsmanSelection").style.display = "none";
+    updateScoreboard();
+}
+
+function updateBowler() {
+    let selectedBowler = document.getElementById("new_bowler").value;
+    let selectedBowlerName = document.getElementById("new_bowler").selectedOptions[0].text;
+    if (selectedBowler) {
+        bowler = selectedBowlerName;
+        bowlerRuns = 0;
+        bowlerWickets = 0;
+        bowlerBalls = 0;
+        document.getElementById("bowler").innerText = bowler;
+        document.getElementById("bowler-selection").style.display = "none";
+        updateScoreboard();
+    }
+}
+
+function showBowlerSelection() {
+    document.getElementById("bowler-selection").style.display = "block";
+}
+function resetOverData() {
+    bowlerRuns = 0;
+    bowlerWickets = 0;
+    bowlerBalls = 0;
+    balls = 0;
+
+    // ✅ Keep totalRuns, wickets, and overs unchanged!
+    console.log("🔄 Over completed! Resetting bowler stats...");
+    updateScoreboard();
+}
+
+
+function saveState() {
+    let state = {
+        totalRuns, wickets, balls, overs,
+        striker, nonStriker, bowler,
+        strikerRuns, nonStrikerRuns, bowlerRuns,
+        strikerBalls, nonStrikerBalls, bowlerBalls,
+        bowlerWickets
+    };
+    actionHistory.push(JSON.parse(JSON.stringify(state)));
+    if (actionHistory.length > 20) {
+        actionHistory.shift();
+    }
+}
+
+function undoLast() {
+    if (actionHistory.length === 0) {
+        alert("Nothing to undo");
+        return;
+    }
+
+    let lastState = actionHistory.pop();
+    totalRuns = lastState.totalRuns;
+    wickets = lastState.wickets;
+    balls = lastState.balls;
+    overs = lastState.overs;
+    striker = lastState.striker;
+    nonStriker = lastState.nonStriker;
+    bowler = lastState.bowler;
+    strikerRuns = lastState.strikerRuns;
+    nonStrikerRuns = lastState.nonStrikerRuns;
+    bowlerRuns = lastState.bowlerRuns;
+    strikerBalls = lastState.strikerBalls;
+    nonStrikerBalls = lastState.nonStrikerBalls;
+    bowlerBalls = lastState.bowlerBalls;
+    bowlerWickets = lastState.bowlerWickets;
+
+    document.getElementById("striker").innerText = striker;
+    document.getElementById("nonStriker").innerText = nonStriker;
+    document.getElementById("bowler").innerText = bowler;
+
+    updateScoreboard();
+}
+function checkOversCompletion() {
+    if (balls === 0) {  // ✅ Run this function at every over completion
+        console.log(overs + " overs completed! Sending data...");
+        alert(overs + " overs completed! Sending data to the server.");
+        sendMatchData();
+    }
+}
+
+function sendMatchData() {
+    console.log("📤 Sending match data to the server...");
+
+    // Get match ID
+    const matchId = document.body.getAttribute('data-match-id');
+    console.log("Match ID:", matchId);
+
+    // Calculate total overs as a decimal
+    const totalOvers = parseFloat(overs) + (parseFloat(balls) / 10);
+    
+    const matchData = {
+        match_id: matchId,
+        total_runs: totalRuns,
+        wickets: wickets,
+        overs: totalOvers
+    };
+
+    console.log("📊 Data being sent:", matchData);
+
+    // Get CSRF token correctly
+    const csrfToken = document.querySelector("input[name='csrfmiddlewaretoken']").value;
+    console.log("CSRF Token:", csrfToken);
+
+    fetch("/save_innings_data/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify(matchData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        console.log("✅ Server response:", data);
+
+        if (data.status === 'success') {
+            alert("Innings data saved successfully!");
+
+            if (data.redirect_url) {
+                console.log("🔄 Redirecting to:", data.redirect_url);
+                window.location.href = data.redirect_url; // Redirect to match setup page
+            } else {
+                resetStats(); // ✅ Reset only the variables if no redirect
+            }
+        } else {
+            // 🛑 Prevents extra innings when both teams already batted
+            if (data.message === "Both teams have already batted. Match completed!") {
+                alert("❌ Match already completed! No more innings allowed.");
+            } else {
+                alert("Error saving innings data: " + data.message);
+            }
+        }
+    })
+    .catch(error => {
+        console.error("❌ Fetch error:", error);
+        alert("Error saving innings data. Please check the console for details.");
+    });
+}
+
+function resetStats() {
+    console.log("🔄 Resetting innings stats...");
+    
+    // Reset all variables
+    totalRuns = 0;
+    wickets = 0;
+    overs = 0;
+    balls = 0;
+    strikerRuns = 0;
+    nonStrikerRuns = 0;
+    bowlerRuns = 0;
+    bowlerWickets = 0;
+    bowlerBalls = 0;
+    strikerBalls = 0;
+    nonStrikerBalls = 0;
+
+    // Reset UI
+    document.getElementById("totalRuns").innerText = totalRuns;
+    document.getElementById("wickets").innerText = wickets;
+    document.getElementById("overs").innerText = overs;
+    document.getElementById("balls").innerText = balls;
+
+    document.getElementById("strikerRuns").innerText = strikerRuns;
+    document.getElementById("nonStrikerRuns").innerText = nonStrikerRuns;
+    document.getElementById("strikerBalls").innerText = strikerBalls;
+    document.getElementById("nonStrikerBalls").innerText = nonStrikerBalls;
+
+    document.getElementById("bowlerRuns").innerText = bowlerRuns;
+    document.getElementById("bowlerBalls").innerText = bowlerBalls;
+    document.getElementById("bowlerWickets").innerText = bowlerWickets;
+
+    console.log("✅ Stats reset completed and UI updated!");
+}
+
+</script>
+    
+        
+</body>
+</html>
+

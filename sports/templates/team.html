@@ -1,0 +1,255 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Registration</title>
+    <style>
+        /* Global Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #141e30, #243b55);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            display: flex;
+            width: 80%;
+            max-width: 1000px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Left Side (Form) */
+        .form-container {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .form-container h2 {
+            color: #f39c12;
+            margin-bottom: 15px;
+        }
+
+        .form-container label {
+            font-size: 14px;
+            color: #ddd;
+        }
+
+        .form-container input,
+        .form-container select,
+        .form-container button {
+            width: 100%;
+            padding: 12px;
+            font-size: 1em;
+            border-radius: 8px;
+            border: none;
+            margin-bottom: 15px;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .form-container input,
+        .form-container select {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .form-container input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .form-container button {
+            background: #f39c12;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .form-container button:hover {
+            background: #e67e22;
+        }
+
+        /* Right Side (Player List) */
+        .player-list {
+            flex: 1;
+            padding: 20px;
+        }
+
+        .player-list h2 {
+            color: #f39c12;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        table th, table td {
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        table th {
+            background: #f39c12;
+            color: black;
+        }
+
+        table td {
+            color: #ddd;
+        }
+
+        .role {
+            color: #f39c12;
+            font-weight: bold;
+        }
+
+        /* Message Box */
+        #teamMessage {
+            font-size: 14px;
+            color: lightgreen;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Left Section (Form) -->
+        <div class="form-container">
+            <h2>Register a Team</h2>
+            <label for="teamName">Team Name:</label>
+            <input type="text" id="teamName" placeholder="Enter team name">
+            <button onclick="saveTeamName()">Register Team</button>
+            <p id="teamMessage"></p> <!-- Success/Error Messages -->
+
+            <h2>Add Players</h2>
+            <input type="text" id="playerId" name="regno" placeholder="Enter Registration Number" onblur="fetchPlayerName()" required>
+            <input type="text" id="playerName" name="name" placeholder="Player Name" readonly>            
+            <button onclick="fetchPlayerName()">Get Player Name</button>
+            <input type="text" id="playerName" placeholder="Player Name" readonly>
+
+            <label for="playerRole">Role:</label>
+            <select id="playerRole">
+                <option value="">Select Role</option>
+                <option value="Captain">Captain</option>
+                <option value="Wicketkeeper">Wicketkeeper</option>
+                <option value="Goalkeeper">Goalkeeper</option>
+                <option value="Defender">Defender</option>
+                <option value="Midfielder">Midfielder</option>
+                <option value="Center Back">Center Back</option>
+                <option value="Center Forward">Center Forward</option>
+                <option value="Striker">Striker</option>
+                <option value="Winger">Winger</option>
+            </select>
+            <button onclick="addPlayer()">Add Player</button>
+        </div>
+
+        <!-- Right Section (Player List) -->
+        <div class="player-list">
+            <h2>Registered Players</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Player Name</th>
+                        <th>Role</th>
+                    </tr>
+                </thead>
+                <tbody id="playerTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const team = { name: '', players: [], roles: {} };
+
+        function saveTeamName() {
+            const teamName = document.getElementById('teamName').value.trim();
+            if (!teamName) {
+                alert('Enter a team name.');
+                return;
+            }
+            if (team.name) {
+                alert('Team already registered.');
+                return;
+            }
+
+            fetch('/register-team/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teamName })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    team.name = data.team_name;
+                    document.getElementById('teamMessage').textContent = `Team "${team.name}" registered!`;
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+        function fetchPlayerName() {
+    let regno = document.getElementById("playerId").value.trim(); // Change to regno
+    if (!regno) return;
+
+    fetch(`/get-player-name/?regno=${regno}`)  // Update the URL parameter
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById("playerName").value = data.success ? data.name : '';
+        });
+}
+
+
+        function addPlayer() {
+            const playerName = document.getElementById('playerName').value.trim();
+            const role = document.getElementById('playerRole').value || 'N/A';
+
+            if (!playerName) {
+                alert('Enter a valid player.');
+                return;
+            }
+
+            fetch('/register-player/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ teamName: team.name, playerName, role })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    team.players.push({ name: playerName, role });
+                    updatePlayerList();
+                }
+            });
+        }
+
+        function updatePlayerList() {
+            const playerTable = document.getElementById('playerTable');
+            playerTable.innerHTML = team.players.map(player => 
+                `<tr><td>${player.name}</td><td class="role">${player.role}</td></tr>`).join('');
+        }
+    </script>
+</body>
+</html>
